@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express';
 import { and, count, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
-import { db } from './db';
-import { rystBottles, rystSessions, rystUsers, type RystBottle, type RystUser } from './db/schema';
+import { db } from './db/index.js';
+import { rystBottles, rystSessions, rystUsers, type RystBottle, type RystUser } from './db/schema.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,24}$/;
 const OWNER_PROOF_RE = /^[a-f0-9]{64}$/;
