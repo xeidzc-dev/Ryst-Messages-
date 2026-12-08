@@ -1,4 +1,10 @@
-import type { EncryptedBottleRecord, SentHistoryItem, UserSettings } from '../types';
+import type {
+  BottleColorId,
+  EncryptedBottleRecord,
+  OceanThemeId,
+  SentHistoryItem,
+  UserSettings,
+} from '../types';
 import { generateVaultKeyB64 } from './crypto';
 
 const STORAGE_KEYS = {
@@ -107,18 +113,58 @@ export function saveSentHistory(items: SentHistoryItem[]): void {
   }
 }
 
+export function sanitizeSettings(value: unknown): UserSettings {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  const parsed = value as Partial<UserSettings>;
+  const oceanThemes: OceanThemeId[] = [
+    'pelagic-dusk',
+    'abyssal-midnight',
+    'seafoam-dawn',
+    'tidal-mist',
+  ];
+  const bottleColors: BottleColorId[] = [
+    'sea-glass',
+    'amber-drift',
+    'rose-quartz',
+    'cobalt-deep',
+    'frosted-pearl',
+  ];
+
+  return {
+    oceanTheme: oceanThemes.includes(parsed.oceanTheme as OceanThemeId)
+      ? (parsed.oceanTheme as OceanThemeId)
+      : DEFAULT_SETTINGS.oceanTheme,
+    defaultBottleColor: bottleColors.includes(parsed.defaultBottleColor as BottleColorId)
+      ? (parsed.defaultBottleColor as BottleColorId)
+      : DEFAULT_SETTINGS.defaultBottleColor,
+    socialSharingEnabled:
+      typeof parsed.socialSharingEnabled === 'boolean'
+        ? parsed.socialSharingEnabled
+        : DEFAULT_SETTINGS.socialSharingEnabled,
+    pushNotificationsEnabled:
+      typeof parsed.pushNotificationsEnabled === 'boolean'
+        ? parsed.pushNotificationsEnabled
+        : DEFAULT_SETTINGS.pushNotificationsEnabled,
+    offlineCacheEnabled:
+      typeof parsed.offlineCacheEnabled === 'boolean'
+        ? parsed.offlineCacheEnabled
+        : DEFAULT_SETTINGS.offlineCacheEnabled,
+    e2eeVaultEnabled:
+      typeof parsed.e2eeVaultEnabled === 'boolean'
+        ? parsed.e2eeVaultEnabled
+        : DEFAULT_SETTINGS.e2eeVaultEnabled,
+  };
+}
+
 export function loadSettings(): UserSettings {
   const storage = getStorage();
   if (!storage) return { ...DEFAULT_SETTINGS };
   try {
     const raw = storage.getItem(STORAGE_KEYS.settings);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<UserSettings>;
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      socialSharingEnabled: Boolean(parsed.socialSharingEnabled ?? false),
-    };
+    return raw ? sanitizeSettings(JSON.parse(raw)) : { ...DEFAULT_SETTINGS };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

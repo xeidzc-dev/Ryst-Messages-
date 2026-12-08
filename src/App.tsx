@@ -136,7 +136,23 @@ export default function App() {
     try {
       const res = await fetch('/api/bottles', { headers: buildHeaders() });
       const data = await readApiResponse<{ bottles: EncryptedBottleRecord[] }>(res);
+      const isInitialLoad = !hasCompletedInitialBottleLoadRef.current;
+      const previousHistory = sentHistoryRef.current;
       const newlyArrived = data.bottles.filter((bottle) => !seenBottleIdsRef.current.has(bottle.id));
+      if (!isInitialLoad && settingsRef.current.pushNotificationsEnabled) {
+        data.bottles
+          .filter((bottle) => {
+            if (!bottle.isMine) return false;
+            const previous = previousHistory.find((item) => item.id === bottle.id);
+            return previous && bottle.readCount > previous.readCount;
+          })
+          .forEach((bottle) =>
+            triggerBrowserNotification(
+              'Your message was opened',
+              `Your message to ${bottle.recipient} has a new reader.`
+            )
+          );
+      }
       if (hasCompletedInitialBottleLoadRef.current && settingsRef.current.pushNotificationsEnabled) {
         newlyArrived
           .filter((bottle) => !bottle.isMine)
