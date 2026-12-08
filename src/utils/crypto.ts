@@ -5,6 +5,8 @@ const TEXT_DECODER = new TextDecoder();
 
 // Public ocean drift derivation domain separator (server never runs this; server only stores ciphertext)
 const OCEAN_SEAL_CONTEXT = 'ryst-ocean-e2ee-v1';
+const ENCRYPTED_BLOB_URL_PREFIX = 'blob:';
+const MAX_ENCRYPTED_BOTTLE_LENGTH = 30_000_000;
 
 function getSubtle(): SubtleCrypto {
   if (!globalThis.crypto?.subtle) {
@@ -40,6 +42,32 @@ export function base64ToBytes(b64: string): Uint8Array {
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+async function resolveStoredCiphertext(ciphertext: string): Promise<string> {
+  if (!ciphertext.startsWith(ENCRYPTED_BLOB_URL_PREFIX)) return ciphertext;
+
+  let url: URL;
+  try {
+    url = new URL(ciphertext.slice(ENCRYPTED_BLOB_URL_PREFIX.length));
+  } catch {
+    throw new Error('The encrypted attachment link is invalid.');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    !url.hostname.toLowerCase().endsWith('.blob.vercel-storage.com') ||
+    !/^\/attachments\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.txt$/i.test(url.pathname)
+  ) {
+    throw new Error('The encrypted attachment link is not trusted.');
+  }
+
+  const response = await fetch(url.toString(), { cache: 'no-store', redirect: 'error' });
+  if (!response.ok) throw new Error('The encrypted attachment could not be retrieved.');
+  const storedCiphertext = await response.text();
+  if (!storedCiphertext || storedCiphertext.length > MAX_ENCRYPTED_BOTTLE_LENGTH) {
+    throw new Error('The encrypted attachment has an invalid size.');
+  }
+  return storedCiphertext;
 }
 
 export function randomBytes(length: number): Uint8Array {
@@ -248,8 +276,9 @@ export async function decryptBottleFromOcean(
     if (!trimmed) {
       throw new Error('PASSPHRASE_REQUIRED');
     }
+    const ciphertext = await resolveStoredCiphertext(record.ciphertext);
     const json = await decryptPayloadWithPassphrase(
-      record.ciphertext,
+      ciphertext,
       record.iv,
       record.saltOrSeal,
       trimmed
@@ -267,7 +296,8 @@ export async function decryptBottleFromOcean(
     toArrayBuffer(base64ToBytes(envelope.k))
   );
   const contentKeyB64 = bytesToBase64(new Uint8Array(unwrappedKeyBytes));
-  const json = await decryptWithAesKey(record.ciphertext, record.iv, contentKeyB64);
+  const ciphertext = await resolveStoredCiphertext(record.ciphertext);
+  const json = await decryptWithAesKey(ciphertext, record.iv, contentKeyB64);
   return JSON.parse(json) as DecryptedBottlePayload;
 }
 

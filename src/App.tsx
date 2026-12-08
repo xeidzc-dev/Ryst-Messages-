@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
+import { upload } from '@vercel/blob/client';
 import type {
   AuthUser,
   BottleColorId,
@@ -237,6 +238,21 @@ export default function App() {
       input.passphrase
     );
 
+    let ciphertext = envelope.ciphertext;
+    if (input.media) {
+      const uploadedCiphertext = await upload(
+        `attachments/${crypto.randomUUID()}.txt`,
+        new Blob([envelope.ciphertext], { type: 'text/plain' }),
+        {
+          access: 'public',
+          contentType: 'text/plain',
+          handleUploadUrl: '/api/blob/upload',
+          multipart: true,
+        }
+      );
+      ciphertext = `blob:${uploadedCiphertext.url}`;
+    }
+
     const res = await fetch('/api/bottles', {
       method: 'POST',
       headers: buildHeaders({ 'Content-Type': 'application/json' }),
@@ -244,7 +260,7 @@ export default function App() {
         recipient: input.recipient,
         bottleColor: input.bottleColor,
         postAnonymously: input.postAnonymously,
-        ciphertext: envelope.ciphertext,
+        ciphertext,
         iv: envelope.iv,
         saltOrSeal: envelope.saltOrSeal,
         isPassphraseLocked: envelope.isPassphraseLocked,
