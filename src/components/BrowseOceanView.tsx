@@ -179,7 +179,7 @@ export const BrowseOceanView: React.FC<BrowseOceanViewProps> = ({
                 bottle.createdAt,
                 nowMs
               )}`}
-              className="group flex flex-col items-center text-center p-2 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
+              className="bottle-card group flex flex-col items-center text-center p-3 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
             >
               <span
                 className="bottle-bob inline-block transition-transform duration-300 group-hover:-translate-y-2 group-hover:scale-105 group-active:scale-95"

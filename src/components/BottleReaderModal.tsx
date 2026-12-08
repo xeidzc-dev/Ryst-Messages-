@@ -3,6 +3,7 @@ import { CheckCheck, Copy, Lock, Share2, Trash2, X } from 'lucide-react';
 import type { DecryptedBottlePayload, EncryptedBottleRecord, OceanThemeId } from '../types';
 import { decryptBottleFromOcean, base64ToBytes } from '../utils/crypto';
 import { formatRelativeTime, OCEAN_THEMES } from '../utils/ocean';
+import { AudioAttachmentPlayer } from './AudioAttachmentPlayer';
 import { SoftBottleSvg, SoftShieldIcon } from './SoftIcons';
 
 const SAFE_RASTER_IMAGES = new Set([
@@ -253,7 +254,12 @@ export const BottleReaderModal: React.FC<BottleReaderModalProps> = ({
                     className="w-full max-h-72 object-contain rounded-xl"
                   />
                 ) : isSafeAudio ? (
-                  <audio controls src={mediaUrl} className="w-full" />
+                  <AudioAttachmentPlayer
+                    key={mediaUrl}
+                    src={mediaUrl}
+                    title={payload.media.name}
+                    autoPlayOnLoad
+                  />
                 ) : (
                   <a
                     href={mediaUrl}

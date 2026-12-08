@@ -22,66 +22,46 @@
   }
 }
 
-/* Liquid Glass Surface System */
+/* Higher-opacity glass keeps text readable over the moving ocean backdrop. */
 .liquid-glass {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(255, 255, 255, 0.06) 52%,
-    rgba(255, 255, 255, 0.13) 100%
-  );
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(145deg, rgba(12, 33, 48, 0.96), rgba(7, 24, 37, 0.94));
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(190, 224, 239, 0.2);
   box-shadow:
-    0 18px 40px -14px rgba(4, 16, 28, 0.36),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.44),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+    0 18px 40px -14px rgba(4, 16, 28, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.04);
 }
 
 .liquid-glass-light {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(244, 249, 253, 0.50) 100%
-  );
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.84);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.97), rgba(239, 247, 251, 0.96));
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
-    0 18px 40px -14px rgba(15, 37, 55, 0.16),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.95);
+    0 18px 40px -14px rgba(15, 37, 55, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
 }
 
-/* Floating Liquid Glass Navigation Dock */
 .liquid-nav-dock {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.07) 55%,
-    rgba(255, 255, 255, 0.15) 100%
-  );
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: linear-gradient(135deg, rgba(10, 29, 44, 0.98), rgba(7, 23, 36, 0.97));
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(190, 224, 239, 0.22);
   box-shadow:
-    0 16px 36px -12px rgba(4, 16, 28, 0.42),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.50),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.10);
+    0 16px 36px -12px rgba(4, 16, 28, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
 }
 
 .liquid-nav-dock-light {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(240, 247, 252, 0.58) 100%
-  );
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.99), rgba(239, 247, 251, 0.98));
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 1);
   box-shadow:
-    0 14px 32px -12px rgba(15, 37, 55, 0.18),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96);
+    0 14px 32px -12px rgba(15, 37, 55, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
 }
 
 .liquid-btn-primary {
@@ -133,5 +113,85 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.ocean-app input:not([type='file']):not([type='range']),
+.ocean-app textarea {
+  color: inherit;
+  background-color: rgba(5, 21, 33, 0.88);
+  border-color: rgba(187, 220, 236, 0.3);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.ocean-app[data-theme='tidal-mist'] input:not([type='file']):not([type='range']),
+.ocean-app[data-theme='tidal-mist'] textarea {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-color: rgba(76, 111, 133, 0.34);
+}
+
+.ocean-app input:not([type='file']):not([type='range']):focus-visible,
+.ocean-app textarea:focus-visible,
+.ocean-app button:focus-visible,
+.ocean-app a:focus-visible {
+  outline: 2px solid rgba(115, 218, 224, 0.92);
+  outline-offset: 3px;
+}
+
+.ocean-app[data-theme='tidal-mist'] input:not([type='file']):not([type='range']):focus-visible,
+.ocean-app[data-theme='tidal-mist'] textarea:focus-visible,
+.ocean-app[data-theme='tidal-mist'] button:focus-visible,
+.ocean-app[data-theme='tidal-mist'] a:focus-visible {
+  outline-color: rgba(34, 113, 139, 0.9);
+}
+
+.liquid-glass,
+.liquid-glass-light,
+.liquid-nav-dock,
+.liquid-nav-dock-light {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.audio-player {
+  color: #e8f5f8;
+  background: linear-gradient(145deg, rgba(13, 39, 54, 0.98), rgba(8, 27, 41, 0.98));
+  border: 1px solid rgba(165, 214, 224, 0.24);
+}
+
+[data-theme='tidal-mist'] .audio-player {
+  color: #102735;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.99), rgba(232, 244, 248, 0.99));
+  border-color: rgba(49, 97, 118, 0.2);
+}
+
+.audio-player input[type='range'] {
+  accent-color: #52c1c4;
+}
+
+.audio-player input[type='range']:focus-visible {
+  outline-offset: 1px;
+}
+
+.bottle-card {
+  background: rgba(7, 25, 39, 0.26);
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+[data-theme='tidal-mist'] .bottle-card {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+@media (hover: hover) {
+  .bottle-card:hover {
+    background: rgba(7, 25, 39, 0.52);
+  }
+
+  [data-theme='tidal-mist'] .bottle-card:hover {
+    background: rgba(255, 255, 255, 0.55);
+  }
+
+  .liquid-glass:hover,
+  .liquid-glass-light:hover {
+    box-shadow: 0 20px 44px -14px rgba(4, 16, 28, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.16);
   }
 }

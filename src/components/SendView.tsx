@@ -14,6 +14,7 @@ import {
   RECIPIENT_SUGGESTIONS,
 } from '../utils/ocean';
 import { bytesToBase64 } from '../utils/crypto';
+import { AudioAttachmentPlayer } from './AudioAttachmentPlayer';
 import { SoftBottleSvg, SoftShieldIcon } from './SoftIcons';
 
 interface SendViewProps {
@@ -35,6 +36,39 @@ interface SendViewProps {
 
 const MAX_CHARS = 1200;
 const MAX_MEDIA_BYTES = 15_000_000;
+const SAFE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const AUDIO_TYPES_BY_EXTENSION: Record<string, string> = {
+  aac: 'audio/aac',
+  flac: 'audio/flac',
+  m4a: 'audio/mp4',
+  mp3: 'audio/mpeg',
+  oga: 'audio/ogg',
+  ogg: 'audio/ogg',
+  opus: 'audio/ogg',
+  wav: 'audio/wav',
+  webm: 'audio/webm',
+};
+const IMAGE_TYPES_BY_EXTENSION: Record<string, string> = {
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+function resolveAttachmentMimeType(file: File): string | null {
+  const declaredType = file.type.toLowerCase().split(';')[0];
+  if (SAFE_IMAGE_TYPES.has(declaredType) || declaredType.startsWith('audio/')) return declaredType;
+
+  const extension = file.name.split('.').pop()?.toLowerCase() || '';
+  return IMAGE_TYPES_BY_EXTENSION[extension] || AUDIO_TYPES_BY_EXTENSION[extension] || null;
+}
+
+function formatFileSize(bytes: number): string {
+  return bytes < 1_000_000
+    ? `${Math.max(1, Math.round(bytes / 1_000))} KB`
+    : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
 
 export const SendView: React.FC<SendViewProps> = ({
   themeId,
@@ -55,6 +89,8 @@ export const SendView: React.FC<SendViewProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [postAnonymously, setPostAnonymously] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [isProcessingAttachment, setIsProcessingAttachment] = useState(false);
+  const [isDragActive, setIsDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -70,33 +106,56 @@ export const SendView: React.FC<SendViewProps> = ({
     };
   }, []);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelectedFile = async (file: File) => {
     setError(null);
     setAttachmentError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > MAX_MEDIA_BYTES) {
-      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-      setPreviewUrl(null);
-      setMedia(null);
-      e.target.value = '';
-      setAttachmentError('Attached media must be 15 MB or smaller.');
+
+    if (file.size === 0) {
+      setAttachmentError('This file is empty. Choose another image or audio file.');
       return;
     }
-    const buf = await file.arrayBuffer();
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    const nextPreview = file.type.startsWith('image/')
-      ? URL.createObjectURL(file)
-      : null;
-    previewUrlRef.current = nextPreview;
-    setPreviewUrl(nextPreview);
-    setMedia({
-      name: file.name,
-      mimeType: file.type || 'application/octet-stream',
-      size: file.size,
-      dataB64: bytesToBase64(new Uint8Array(buf)),
-    });
+    if (file.size > MAX_MEDIA_BYTES) {
+      setAttachmentError('This attachment is larger than the 15 MB limit. Choose a smaller file.');
+      return;
+    }
+
+    const mimeType = resolveAttachmentMimeType(file);
+    if (!mimeType) {
+      setAttachmentError('Choose a supported image (PNG, JPG, WEBP, GIF) or audio file.');
+      return;
+    }
+
+    setIsProcessingAttachment(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const nextPreview = URL.createObjectURL(file);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = nextPreview;
+      setPreviewUrl(nextPreview);
+      setMedia({
+        name: file.name,
+        mimeType,
+        size: file.size,
+        dataB64: bytesToBase64(new Uint8Array(buffer)),
+      });
+    } catch {
+      setAttachmentError('This file could not be prepared. Try choosing it again.');
+    } finally {
+      setIsProcessingAttachment(false);
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) void handleSelectedFile(file);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragActive(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void handleSelectedFile(file);
   };
 
   const clearMedia = () => {
@@ -111,6 +170,7 @@ export const SendView: React.FC<SendViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessingAttachment) return;
     setError(null);
     setAttachmentError(null);
 
@@ -164,6 +224,7 @@ export const SendView: React.FC<SendViewProps> = ({
       {/* Main Liquid Glass Letter Sheet */}
       <form
         onSubmit={handleSubmit}
+        aria-busy={submitting || isProcessingAttachment}
         className={`lg:col-span-8 rounded-3xl p-6 sm:p-8 space-y-6 ${theme.glassClass}`}
       >
         <div>
@@ -230,49 +291,78 @@ export const SendView: React.FC<SendViewProps> = ({
 
         {/* Clean Hairline Options: Attach & Passphrase */}
         <div className="pt-2 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragActive(true);
+            }}
+            onDragLeave={() => setIsDragActive(false)}
+            onDrop={handleDrop}
+            className={`min-h-28 rounded-2xl border border-dashed p-3 transition-colors ${
+              isDragActive ? 'border-teal-200 bg-teal-300/10' : 'border-white/25 bg-slate-950/20'
+            }`}
+          >
             <input
               ref={fileInputRef}
               id="encrypted-media-input"
               type="file"
-              accept="image/*,audio/*"
+              accept="image/png,image/jpeg,image/webp,image/gif,audio/*,.m4a,.opus,.flac"
               onChange={handleFileChange}
               className="sr-only"
+              aria-label="Choose an encrypted image or audio attachment"
             />
             {media ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-medium">
-                    Attached: {media.name}
-                  </span>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-300/15 text-teal-100">
+                      <Paperclip className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold" title={media.name}>{media.name}</p>
+                      <p className={`mt-0.5 text-[11px] ${theme.textMutedClass}`}>
+                        {media.mimeType.startsWith('audio/') ? 'Audio attachment' : 'Image attachment'} · {formatFileSize(media.size)}
+                      </p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={clearMedia}
                     aria-label="Remove attached media"
-                    className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-full hover:bg-white/15 cursor-pointer"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-                {previewUrl && (
+                {previewUrl && media.mimeType.startsWith('audio/') && (
+                  <AudioAttachmentPlayer src={previewUrl} title={media.name} autoPlayOnLoad />
+                )}
+                {previewUrl && media.mimeType.startsWith('image/') && (
                   <img
                     src={previewUrl}
-                    alt="Attachment preview"
-                    className="w-full h-24 object-cover rounded-2xl"
+                    alt={`Preview of ${media.name}`}
+                    className="max-h-52 w-full rounded-xl bg-slate-950/25 object-contain"
                   />
                 )}
               </div>
             ) : (
               <label
                 htmlFor="encrypted-media-input"
-                className="min-h-[40px] inline-flex items-center gap-2 text-xs font-medium hover:opacity-85 cursor-pointer"
+                className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl px-3 py-4 text-center transition-colors hover:bg-white/5"
               >
-                <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Attach encrypted photo or audio · up to 15 MB</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-300/15 text-teal-100">
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-semibold">
+                  {isProcessingAttachment ? 'Preparing secure preview…' : 'Choose a photo or audio'}
+                </span>
+                <span className={`text-[11px] ${theme.textMutedClass}`}>
+                  Drop a file here or browse · up to 15 MB
+                </span>
               </label>
             )}
             {attachmentError && (
-              <p role="alert" className="text-sm text-rose-300 font-medium">
+              <p role="alert" className="mt-2 text-sm font-medium text-rose-300">
                 {attachmentError}
               </p>
             )}
@@ -387,11 +477,17 @@ export const SendView: React.FC<SendViewProps> = ({
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isProcessingAttachment}
             className="liquid-btn-primary rounded-full px-6 py-3 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
-            <span>{submitting ? 'Encrypting & uploading...' : 'Send to Ocean'}</span>
+            <span>
+              {isProcessingAttachment
+                ? 'Preparing attachment...'
+                : submitting
+                  ? 'Encrypting & uploading...'
+                  : 'Send to Ocean'}
+            </span>
           </button>
         </div>
       </form>

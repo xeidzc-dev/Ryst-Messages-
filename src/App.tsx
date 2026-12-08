@@ -450,7 +450,10 @@ export default function App() {
   ];
 
   return (
-    <div className={`min-h-screen flex flex-col ${theme.textPrimaryClass}`}>
+    <div
+      className={`ocean-app min-h-screen flex flex-col ${theme.textPrimaryClass}`}
+      data-theme={settings.oceanTheme}
+    >
       <OceanBackground themeId={settings.oceanTheme} paused={Boolean(selectedBottle)} />
 
       {/* Floating Liquid-Glass Top Navigation Capsule (zero flat boxy bar) */}
