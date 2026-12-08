@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import useSWR from 'swr';
 import type {
   AuthUser,
   BottleColorId,
@@ -14,6 +15,7 @@ import {
   encryptWithAesKey,
 } from './utils/crypto';
 import { OCEAN_THEMES } from './utils/ocean';
+import { readApiResponse } from './utils/api';
 import {
   clearCachedBottles,
   getOrCreateOwnerSecret,
@@ -51,6 +53,8 @@ export default function App() {
   const [bottles, setBottles] = useState<EncryptedBottleRecord[]>(() =>
     loadCachedBottles()
   );
+  const seenBottleIdsRef = useRef<Set<string>>(new Set(bottles.map((bottle) => bottle.id)));
+  const hasCompletedInitialBottleLoadRef = useRef(false);
   const [sentHistory, setSentHistory] = useState<SentHistoryItem[]>(() =>
     loadSentHistory()
   );
@@ -125,13 +129,25 @@ export default function App() {
     [authToken, ownerProofHash]
   );
 
-  // Sync live online bottles from Node.js backend and reconcile read counts in sentHistory
+  // Refresh persisted bottles and reconcile read counts in sentHistory.
   const fetchBottles = useCallback(async () => {
-    setLoadingBottles(true);
+    if (!hasCompletedInitialBottleLoadRef.current) setLoadingBottles(true);
     try {
       const res = await fetch('/api/bottles', { headers: buildHeaders() });
-      if (!res.ok) throw new Error('Failed to load bottles');
-      const data = (await res.json()) as { bottles: EncryptedBottleRecord[] };
+      const data = await readApiResponse<{ bottles: EncryptedBottleRecord[] }>(res);
+      const newlyArrived = data.bottles.filter((bottle) => !seenBottleIdsRef.current.has(bottle.id));
+      if (hasCompletedInitialBottleLoadRef.current && settingsRef.current.pushNotificationsEnabled) {
+        newlyArrived
+          .filter((bottle) => !bottle.isMine)
+          .forEach((bottle) =>
+            triggerBrowserNotification(
+              'New message on Ryst',
+              `To ${bottle.recipient} (${bottle.senderLabel})`
+            )
+          );
+      }
+      seenBottleIdsRef.current = new Set(data.bottles.map((bottle) => bottle.id));
+      hasCompletedInitialBottleLoadRef.current = true;
       setBottles(data.bottles);
       if (settingsRef.current.offlineCacheEnabled) {
         saveCachedBottles(data.bottles);
@@ -160,17 +176,19 @@ export default function App() {
     } finally {
       setLoadingBottles(false);
     }
-  }, [buildHeaders]);
+  }, [buildHeaders, triggerBrowserNotification]);
 
-  useEffect(() => {
-    fetchBottles();
-  }, [fetchBottles]);
+  const { mutate: refreshBottles } = useSWR(
+    ['/api/bottles', authToken, ownerProofHash],
+    fetchBottles,
+    { refreshInterval: 20_000, revalidateOnFocus: true }
+  );
 
   // Network & PWA listeners (auto-resync when coming back online)
   useEffect(() => {
     const onOnline = () => {
       setIsOffline(false);
-      fetchBottles();
+      void refreshBottles();
     };
     const onOffline = () => setIsOffline(true);
     window.addEventListener('online', onOnline);
@@ -198,104 +216,7 @@ export default function App() {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
-  }, [fetchBottles]);
-
-  // Real-time Server-Sent Events stream for instant delivery and read receipts
-  useEffect(() => {
-    const es = new EventSource('/api/stream');
-
-    es.addEventListener('bottle:new', (evt) => {
-      try {
-        const incoming = JSON.parse((evt as MessageEvent).data) as EncryptedBottleRecord;
-        setBottles((prev) => {
-          const next = mergeBottleRecords(prev, [incoming]);
-          if (settingsRef.current.offlineCacheEnabled) {
-            saveCachedBottles(next);
-          }
-          return next;
-        });
-        if (settingsRef.current.pushNotificationsEnabled) {
-          triggerBrowserNotification(
-            'New message on Ryst',
-            `To ${incoming.recipient} (${incoming.senderLabel})`
-          );
-        }
-      } catch {
-        // Ignore malformed event
-      }
-    });
-
-    es.addEventListener('bottle:read', (evt) => {
-      try {
-        const update = JSON.parse((evt as MessageEvent).data) as {
-          id: string;
-          readCount: number;
-          lastReadAt: number;
-        };
-
-        setBottles((prev) =>
-          prev.map((b) =>
-            b.id === update.id
-              ? { ...b, readCount: update.readCount, lastReadAt: update.lastReadAt }
-              : b
-          )
-        );
-        setSelectedBottle((curr) =>
-          curr && curr.id === update.id
-            ? { ...curr, readCount: update.readCount, lastReadAt: update.lastReadAt }
-            : curr
-        );
-        setLastSentBottle((curr) =>
-          curr && curr.id === update.id
-            ? { ...curr, readCount: update.readCount, lastReadAt: update.lastReadAt }
-            : curr
-        );
-
-        const isMine = sentHistoryRef.current.some((h) => h.id === update.id);
-        if (isMine) {
-          setSentHistory((prev) => {
-            const next = prev.map((h) =>
-              h.id === update.id
-                ? { ...h, readCount: update.readCount, lastReadAt: update.lastReadAt }
-                : h
-            );
-            saveSentHistory(next);
-            return next;
-          });
-          if (settingsRef.current.pushNotificationsEnabled) {
-            showToast('Someone just unsealed one of your messages.');
-            triggerBrowserNotification(
-              'Bottle opened',
-              'Someone on Ryst just read your message.'
-            );
-          }
-        }
-      } catch {
-        // Ignore malformed event
-      }
-    });
-
-    es.addEventListener('bottle:deleted', (evt) => {
-      try {
-        const { id } = JSON.parse((evt as MessageEvent).data) as { id: string };
-        setBottles((prev) => {
-          const next = prev.filter((b) => b.id !== id);
-          if (settingsRef.current.offlineCacheEnabled) {
-            saveCachedBottles(next);
-          }
-          return next;
-        });
-        setSelectedBottle((curr) => (curr?.id === id ? null : curr));
-        setLastSentBottle((curr) => (curr?.id === id ? null : curr));
-      } catch {
-        // Ignore
-      }
-    });
-
-    return () => {
-      es.close();
-    };
-  }, [showToast, triggerBrowserNotification]);
+  }, [refreshBottles]);
 
   // Send / Cast encrypted bottle
   const handleCastBottle = async (input: {
@@ -332,12 +253,9 @@ export default function App() {
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Failed to send message.');
-    }
-
-    const created = { ...(data.bottle as EncryptedBottleRecord), isMine: true };
+    const data = await readApiResponse<{ bottle: EncryptedBottleRecord }>(res);
+    const created = { ...data.bottle, isMine: true };
+    seenBottleIdsRef.current.add(created.id);
 
     setBottles((prev) => {
       const next = mergeBottleRecords(prev, [created]);
@@ -378,11 +296,11 @@ export default function App() {
         method: 'POST',
       });
       if (res.ok) {
-        const receipt = (await res.json()) as {
+        const receipt = await readApiResponse<{
           id: string;
           readCount: number;
           lastReadAt: number;
-        };
+        }>(res);
         setSelectedBottle((curr) =>
           curr && curr.id === receipt.id
             ? { ...curr, readCount: receipt.readCount, lastReadAt: receipt.lastReadAt }
@@ -407,11 +325,13 @@ export default function App() {
       method: 'DELETE',
       headers: buildHeaders(),
     });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      showToast(data.error || 'Could not withdraw bottle.');
+    try {
+      await readApiResponse(res);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not withdraw message.');
       return;
     }
+    seenBottleIdsRef.current.delete(id);
     setBottles((prev) => {
       const next = prev.filter((b) => b.id !== id);
       if (settings.offlineCacheEnabled) saveCachedBottles(next);
@@ -432,8 +352,7 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Registration failed.');
+    const data = await readApiResponse<{ token: string; user: AuthUser }>(res);
     setAuthToken(data.token);
     setAuthUser(data.user);
     showToast(`Signed in as @${data.user.username}`);
@@ -445,8 +364,7 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Sign in failed.');
+    const data = await readApiResponse<{ token: string; user: AuthUser }>(res);
     setAuthToken(data.token);
     setAuthUser(data.user);
     showToast(`Welcome back, @${data.user.username}`);
