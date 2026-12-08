@@ -144,12 +144,21 @@ app.post(
         originUrl = null;
       }
       const originHost = originUrl?.host.toLowerCase();
+      const forwardedHosts = (req.get('x-forwarded-host') || '')
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .filter(Boolean);
       const isSameHost = Boolean(host && originHost === host);
+      const isTrustedForwardedHost = Boolean(
+        originUrl?.protocol === 'https:' &&
+          originHost &&
+          forwardedHosts.includes(originHost)
+      );
       const isAllowedPreviewOrigin = Boolean(
         originUrl?.protocol === 'https:' &&
           ALLOWED_PREVIEW_ORIGIN_HOSTS.has(originUrl.hostname.toLowerCase())
       );
-      if (!isSameHost && !isAllowedPreviewOrigin) {
+      if (!isSameHost && !isTrustedForwardedHost && !isAllowedPreviewOrigin) {
         res.status(403).json({ error: 'Upload request origin is not allowed.' });
         return;
       }
