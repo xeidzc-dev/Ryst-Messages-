@@ -11,6 +11,7 @@ const OWNER_PROOF_RE = /^[a-f0-9]{64}$/;
 const SESSION_LENGTH_MS = 1000 * 60 * 60 * 24 * 14;
 const MAX_ENCRYPTED_BOTTLE_BYTES = 30_000_000;
 const ENCRYPTED_BLOB_URL_PREFIX = 'blob:';
+const ALLOWED_PREVIEW_ORIGIN_HOSTS = new Set(['sb-31sc8lvx1jpi.vercel.run']);
 const VALID_BOTTLE_COLORS = new Set([
   'sea-glass',
   'amber-drift',
@@ -133,13 +134,19 @@ app.post(
     if (body?.type === 'blob.generate-client-token') {
       const origin = req.get('origin');
       const host = req.get('host')?.toLowerCase();
-      let originHost = '';
+      let originUrl: URL | null = null;
       try {
-        originHost = new URL(origin || '').host.toLowerCase();
+        originUrl = new URL(origin || '');
       } catch {
-        originHost = '';
+        originUrl = null;
       }
-      if (!host || originHost !== host) {
+      const originHost = originUrl?.host.toLowerCase();
+      const isSameHost = Boolean(host && originHost === host);
+      const isAllowedPreviewOrigin = Boolean(
+        originUrl?.protocol === 'https:' &&
+          ALLOWED_PREVIEW_ORIGIN_HOSTS.has(originUrl.hostname.toLowerCase())
+      );
+      if (!isSameHost && !isAllowedPreviewOrigin) {
         res.status(403).json({ error: 'Upload request origin is not allowed.' });
         return;
       }
