@@ -29,22 +29,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [notice, setNotice] = useState<string | null>(null);
 
   const handleToggleNotifications = async () => {
-    if (!settings.pushNotificationsEnabled) {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        try {
-          const permission = await Notification.requestPermission();
-          if (permission === 'denied') {
-            setNotice('Browser notifications were blocked. In-app live alerts remain active.');
-          }
-        } catch {
-          // Ignore permission request error
-        }
-      }
-      onUpdateSettings({ pushNotificationsEnabled: true });
-      setNotice('Live notifications enabled for bottle arrivals and read receipts.');
-    } else {
+    if (settings.pushNotificationsEnabled) {
       onUpdateSettings({ pushNotificationsEnabled: false });
       setNotice('Live push notifications turned off.');
+      return;
+    }
+
+    if (typeof Notification === 'undefined') {
+      setNotice('This browser does not support push notifications.');
+      return;
+    }
+
+    try {
+      const permission =
+        Notification.permission === 'default'
+          ? await Notification.requestPermission()
+          : Notification.permission;
+      if (permission !== 'granted') {
+        setNotice(
+          permission === 'denied'
+            ? 'Browser notifications are blocked. Change this site’s browser permission to enable them.'
+            : 'Notification permission was not granted, so notifications remain off.'
+        );
+        return;
+      }
+
+      onUpdateSettings({ pushNotificationsEnabled: true });
+      setNotice('Live notifications enabled for bottle arrivals and read receipts.');
+    } catch {
+      setNotice('Could not request notification permission. Notifications remain off.');
     }
   };
 

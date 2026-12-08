@@ -5,7 +5,7 @@ import {
   formatRelativeTime,
   normalizeRecipient,
 } from './ocean';
-import { DEFAULT_SETTINGS, mergeBottleRecords } from './offlineCache';
+import { DEFAULT_SETTINGS, mergeBottleRecords, sanitizeSettings } from './offlineCache';
 import type { EncryptedBottleRecord } from '../types';
 
 function makeBottle(
@@ -72,6 +72,25 @@ test('Social sharing buttons are strictly disabled by default in user settings',
   assert.equal(DEFAULT_SETTINGS.socialSharingEnabled, false);
   assert.equal(DEFAULT_SETTINGS.e2eeVaultEnabled, true);
   assert.equal(DEFAULT_SETTINGS.offlineCacheEnabled, true);
+});
+
+test('Saved settings reject invalid values and preserve valid preferences', () => {
+  const settings = sanitizeSettings({
+    oceanTheme: 'not-a-theme',
+    defaultBottleColor: 'sea-glass',
+    socialSharingEnabled: 'yes',
+    pushNotificationsEnabled: true,
+    offlineCacheEnabled: false,
+    e2eeVaultEnabled: true,
+  });
+
+  assert.equal(settings.oceanTheme, DEFAULT_SETTINGS.oceanTheme);
+  assert.equal(settings.defaultBottleColor, 'sea-glass');
+  assert.equal(settings.socialSharingEnabled, DEFAULT_SETTINGS.socialSharingEnabled);
+  assert.equal(settings.pushNotificationsEnabled, true);
+  assert.equal(settings.offlineCacheEnabled, false);
+  assert.equal(settings.e2eeVaultEnabled, true);
+  assert.deepEqual(sanitizeSettings(null), DEFAULT_SETTINGS);
 });
 
 test('Relative time formatting stays concise and accurate', () => {
