@@ -11,7 +11,10 @@ const OWNER_PROOF_RE = /^[a-f0-9]{64}$/;
 const SESSION_LENGTH_MS = 1000 * 60 * 60 * 24 * 14;
 const MAX_ENCRYPTED_BOTTLE_BYTES = 30_000_000;
 const ENCRYPTED_BLOB_URL_PREFIX = 'blob:';
-const ALLOWED_PREVIEW_ORIGIN_HOSTS = new Set(['sb-31sc8lvx1jpi.vercel.run']);
+const ALLOWED_PREVIEW_ORIGIN_HOSTS = new Set([
+  'sb-3qemox9fr1mh.vercel.run',
+  'sb-31sc8lvx1jpi.vercel.run',
+]);
 const VALID_BOTTLE_COLORS = new Set([
   'sea-glass',
   'amber-drift',
