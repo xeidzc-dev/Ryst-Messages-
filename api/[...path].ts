@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { app } from '../server/app';
+import { app } from '../server/app.js';
 
 export const config = { api: { bodyParser: false } };
 
