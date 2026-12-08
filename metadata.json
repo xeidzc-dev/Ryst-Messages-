@@ -1,0 +1,6 @@
+{
+  "name": "Ryst",
+  "description": "Messages unsaid — anonymously cast end-to-end encrypted thoughts into a quiet virtual ocean.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

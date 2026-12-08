@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Ryst — Messages Unsaid",
+  "short_name": "Ryst",
+  "description": "Anonymously cast end-to-end encrypted thoughts into a quiet virtual ocean.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b2030",
+  "theme_color": "#0f2537",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
