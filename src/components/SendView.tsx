@@ -34,7 +34,7 @@ interface SendViewProps {
 }
 
 const MAX_CHARS = 1200;
-const MAX_MEDIA_BYTES = 1_500_000;
+const MAX_MEDIA_BYTES = 15_000_000;
 
 export const SendView: React.FC<SendViewProps> = ({
   themeId,
@@ -56,6 +56,7 @@ export const SendView: React.FC<SendViewProps> = ({
   const [postAnonymously, setPostAnonymously] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
 
@@ -71,10 +72,16 @@ export const SendView: React.FC<SendViewProps> = ({
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
+    setAttachmentError(null);
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_MEDIA_BYTES) {
-      setError('Attached media must be 1.5 MB or smaller for fast encrypted delivery.');
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+      setPreviewUrl(null);
+      setMedia(null);
+      e.target.value = '';
+      setAttachmentError('Attached media must be 15 MB or smaller.');
       return;
     }
     const buf = await file.arrayBuffer();
@@ -105,6 +112,7 @@ export const SendView: React.FC<SendViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setAttachmentError(null);
 
     const cleanRecipient = normalizeRecipient(recipient);
     const trimmed = text.trim();
@@ -260,8 +268,13 @@ export const SendView: React.FC<SendViewProps> = ({
                 className="min-h-[40px] inline-flex items-center gap-2 text-xs font-medium hover:opacity-85 cursor-pointer"
               >
                 <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Attach encrypted photo or audio</span>
+                <span>Attach encrypted photo or audio · up to 15 MB</span>
               </label>
+            )}
+            {attachmentError && (
+              <p role="alert" className="text-sm text-rose-300 font-medium">
+                {attachmentError}
+              </p>
             )}
           </div>
 
@@ -378,7 +391,7 @@ export const SendView: React.FC<SendViewProps> = ({
             className="liquid-btn-primary rounded-full px-6 py-3 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
-            <span>{submitting ? 'Sealing...' : 'Send to Ocean'}</span>
+            <span>{submitting ? 'Encrypting & uploading...' : 'Send to Ocean'}</span>
           </button>
         </div>
       </form>

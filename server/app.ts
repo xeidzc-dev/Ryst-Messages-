@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { del, head } from '@vercel/blob';
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express';
 import { and, count, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
@@ -7,6 +9,8 @@ import { rystBottles, rystSessions, rystUsers, type RystBottle, type RystUser } 
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,24}$/;
 const OWNER_PROOF_RE = /^[a-f0-9]{64}$/;
 const SESSION_LENGTH_MS = 1000 * 60 * 60 * 24 * 14;
+const MAX_ENCRYPTED_BOTTLE_BYTES = 30_000_000;
+const ENCRYPTED_BLOB_URL_PREFIX = 'blob:';
 const VALID_BOTTLE_COLORS = new Set([
   'sea-glass',
   'amber-drift',
@@ -75,6 +79,23 @@ function getOwnerProof(req: Request): string | null {
   return OWNER_PROOF_RE.test(candidate) ? candidate : null;
 }
 
+function getEncryptedBlobUrl(value: string): string | null {
+  if (!value.startsWith(ENCRYPTED_BLOB_URL_PREFIX)) return null;
+  try {
+    const url = new URL(value.slice(ENCRYPTED_BLOB_URL_PREFIX.length));
+    if (
+      url.protocol !== 'https:' ||
+      !url.hostname.toLowerCase().endsWith('.blob.vercel-storage.com') ||
+      !/^\/attachments\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.txt$/i.test(url.pathname)
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function toPublicBottle(
   bottle: RystBottle,
   viewerUserId: string | null,
@@ -104,6 +125,51 @@ type AsyncRoute = (req: Request, res: Response) => Promise<void>;
 const asyncRoute = (route: AsyncRoute): RequestHandler => (req, res, next) => {
   void route(req, res).catch(next);
 };
+
+app.post(
+  '/api/blob/upload',
+  asyncRoute(async (req, res) => {
+    const body = req.body as HandleUploadBody;
+    if (body?.type === 'blob.generate-client-token') {
+      const origin = req.get('origin');
+      const host = req.get('host')?.toLowerCase();
+      let originHost = '';
+      try {
+        originHost = new URL(origin || '').host.toLowerCase();
+      } catch {
+        originHost = '';
+      }
+      if (!host || originHost !== host) {
+        res.status(403).json({ error: 'Upload request origin is not allowed.' });
+        return;
+      }
+    }
+
+    try {
+      const response = await handleUpload({
+        body,
+        request: req,
+        onBeforeGenerateToken: async (pathname) => {
+          if (
+            !/^attachments\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.txt$/i.test(pathname)
+          ) {
+            throw new Error('Invalid encrypted attachment path.');
+          }
+          return {
+            allowedContentTypes: ['text/plain'],
+            maximumSizeInBytes: MAX_ENCRYPTED_BOTTLE_BYTES,
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            tokenPayload: JSON.stringify({ purpose: 'encrypted-bottle' }),
+          };
+        },
+      });
+      res.status(200).json(response);
+    } catch {
+      res.status(400).json({ error: 'Unable to authorize encrypted attachment upload.' });
+    }
+  })
+);
 
 app.get(
   '/api/health',
@@ -272,9 +338,11 @@ app.post(
       res.status(400).json({ error: 'Invalid bottle color.' });
       return;
     }
+    const blobUrl = getEncryptedBlobUrl(ciphertext);
     if (
       !ciphertext ||
-      ciphertext.length > 3_500_000 ||
+      (!blobUrl && ciphertext.length > 3_500_000) ||
+      (blobUrl && body.hasMedia !== true) ||
       !iv ||
       iv.length > 64 ||
       !saltOrSeal ||
@@ -282,6 +350,22 @@ app.post(
     ) {
       res.status(400).json({ error: 'Invalid encrypted message envelope.' });
       return;
+    }
+
+    if (blobUrl) {
+      try {
+        const metadata = await head(blobUrl);
+        if (
+          metadata.size > MAX_ENCRYPTED_BOTTLE_BYTES ||
+          metadata.contentType !== 'text/plain'
+        ) {
+          res.status(400).json({ error: 'Invalid encrypted attachment.' });
+          return;
+        }
+      } catch {
+        res.status(400).json({ error: 'Encrypted attachment was not found.' });
+        return;
+      }
     }
 
     const [bottle] = await db
@@ -362,11 +446,20 @@ app.delete(
     const [deleted] = await db
       .delete(rystBottles)
       .where(and(eq(rystBottles.id, req.params.id), or(...ownership)))
-      .returning({ id: rystBottles.id });
+      .returning({ id: rystBottles.id, ciphertext: rystBottles.ciphertext });
 
     if (!deleted) {
       res.status(403).json({ error: 'Not authorized to remove this bottle.' });
       return;
+    }
+
+    const blobUrl = getEncryptedBlobUrl(deleted.ciphertext);
+    if (blobUrl) {
+      try {
+        await del(blobUrl);
+      } catch {
+        // Keep the bottle deletion successful if storage cleanup is temporarily unavailable.
+      }
     }
     res.json({ deleted: true, id: deleted.id });
   })
