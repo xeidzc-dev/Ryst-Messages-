@@ -34,7 +34,7 @@ interface SendViewProps {
   onClearReceipt: () => void;
 }
 
-const MAX_CHARS = 1200;
+const MAX_CHARS = 2500;
 const MAX_MEDIA_BYTES = 15_000_000;
 const SAFE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const AUDIO_TYPES_BY_EXTENSION: Record<string, string> = {
