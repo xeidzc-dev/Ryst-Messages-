@@ -138,6 +138,31 @@
   outline-offset: 3px;
 }
 
+.ocean-app input:not([type='file']):not([type='range']).browse-search-input,
+.ocean-app input:not([type='file']):not([type='range']).browse-search-input:focus-visible {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.ocean-app .browse-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ocean-app .browse-search-control:focus-within {
+  outline: 2px solid rgba(115, 218, 224, 0.92);
+  outline-offset: 3px;
+}
+
+.ocean-app[data-theme='tidal-mist'] .browse-search-control:focus-within {
+  outline-color: rgba(34, 113, 139, 0.9);
+}
+
 .ocean-app[data-theme='tidal-mist'] input:not([type='file']):not([type='range']):focus-visible,
 .ocean-app[data-theme='tidal-mist'] textarea:focus-visible,
 .ocean-app[data-theme='tidal-mist'] button:focus-visible,

@@ -59,25 +59,25 @@ export const BrowseOceanView: React.FC<BrowseOceanViewProps> = ({
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           {/* Floating Liquid Glass Recipient Search */}
-          <div className={`relative flex items-center rounded-full px-4 min-h-[42px] ${theme.glassClass}`}>
+          <div className={`browse-search-control flex w-full sm:w-auto items-center gap-2.5 rounded-full px-4 min-h-12 ${theme.glassClass}`}>
             <Search className="w-4 h-4 opacity-70 shrink-0" aria-hidden="true" />
             <label htmlFor="browse-recipient-search" className="sr-only">
               Search by recipient
             </label>
             <input
               id="browse-recipient-search"
-              type="text"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search recipient (e.g. Mom)..."
-              className="w-full sm:w-52 bg-transparent pl-2.5 pr-6 py-2 text-xs sm:text-sm placeholder:text-current/55 focus:outline-none"
+              className="browse-search-input min-w-0 flex-1 sm:w-52 bg-transparent py-3 text-sm placeholder:text-current/55"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full hover:bg-white/15 cursor-pointer"
+                className="min-w-7 min-h-7 flex items-center justify-center rounded-full hover:bg-white/15 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
